@@ -1,4 +1,4 @@
-// Pelės ir klaviatūros veiksmų vykdymas host kompiuteryje
+// Runs mouse and keyboard actions on the host computer
 const os = require('os');
 // Senesni Mac (iki macOS 13, Darwin < 23): nut-js modulis jiems nesukompiliuotas
 if (process.platform === 'darwin' && parseInt(os.release(), 10) < 23) {
@@ -46,12 +46,12 @@ async function screenSize() {
 function mapKey(code, viewerPlatform) {
   let name = CODE_MAP[code];
   if (!name) return null;
-  // Mac'o Cmd valdant Windows/Linux kompiuterį veikia kaip Ctrl (Cmd+C = kopijuoti)
+  // When a Mac controls a Windows/Linux computer, Cmd acts as Ctrl (Cmd+C = copy)
   if (viewerPlatform === 'darwin' && process.platform !== 'darwin') {
     if (name === 'LeftSuper') name = 'LeftControl';
     if (name === 'RightSuper') name = 'RightControl';
   }
-  // Windows/Linux Ctrl valdant Mac'ą veikia kaip Cmd
+  // When Windows/Linux controls a Mac, Ctrl acts as Cmd
   if (viewerPlatform !== 'darwin' && process.platform === 'darwin') {
     if (name === 'LeftControl') name = 'LeftSuper';
     if (name === 'RightControl') name = 'RightSuper';
@@ -68,7 +68,7 @@ async function run(ev) {
       await mouse.setPosition(new Point(x, y));
       break;
     }
-    case 'd': case 'u': { // pelės mygtukas
+    case 'd': case 'u': { // mouse button
       const b = BUTTONS[ev.b];
       if (b === undefined) return;
       if (ev.t === 'd') { await mouse.pressButton(b); pressedButtons.add(b); }
@@ -81,14 +81,14 @@ async function run(ev) {
       if (ev.dx > 0) await mouse.scrollRight(steps); else if (ev.dx < 0) await mouse.scrollLeft(steps);
       break;
     }
-    case 'kd': case 'ku': { // klavišas
+    case 'kd': case 'ku': { // key
       const k = mapKey(ev.code, ev.p);
       if (k === null) return;
       if (ev.t === 'kd') { await keyboard.pressKey(k); pressedKeys.add(k); }
       else { await keyboard.releaseKey(k); pressedKeys.delete(k); }
       break;
     }
-    case 'release': // atsijungus — atleisti viską, kad neliktų „užstrigusių“ klavišų
+    case 'release': // on disconnect: release everything so no key stays stuck
       for (const k of pressedKeys) await keyboard.releaseKey(k).catch(() => {});
       for (const b of pressedButtons) await mouse.releaseButton(b).catch(() => {});
       pressedKeys.clear(); pressedButtons.clear();
@@ -100,7 +100,7 @@ async function run(ev) {
   }
 }
 
-// Veiksmai vykdomi griežta eile, kad paspaudimai nesusimaišytų
+// Actions run strictly in order so presses never get mixed up
 function handle(ev) {
   if (!ev || typeof ev.t !== 'string') return Promise.resolve(false);
   queue = queue.then(() => run(ev)).then(() => true, (err) => { console.error('input', ev.t, err && err.message); return false; });

@@ -42,7 +42,7 @@ function send(line) {
 }
 
 function mapKey(code, viewerPlatform) {
-  // Windows/Linux Ctrl valdant Mac'ą veikia kaip Cmd (Ctrl+C = kopijuoti)
+  // When a Windows/Linux computer controls a Mac, Ctrl acts as Cmd (Ctrl+C = copy)
   if (viewerPlatform !== 'darwin') {
     if (code === 'ControlLeft') code = 'MetaLeft';
     else if (code === 'ControlRight') code = 'MetaRight';

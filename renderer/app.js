@@ -1,6 +1,7 @@
-/* Bridge — ryšys ir valdymas (renderer) */
+/* Bridge — connection and remote control (renderer) */
 (() => {
   const B = window.bridge;
+  const t = window.t;
   const $ = (s) => document.querySelector(s);
 
   const ID_PREFIX = 'bridge-';
@@ -11,7 +12,7 @@
     { urls: 'stun:stun.cloudflare.com:3478' },
   ];
 
-  /* ---------- pagalbinės ---------- */
+  /* ---------- helpers ---------- */
   const store = {
     get: (k, d) => { try { const v = localStorage.getItem('bridge.' + k); return v === null ? d : JSON.parse(v); } catch (_) { return d; } },
     set: (k, v) => { try { localStorage.setItem('bridge.' + k, JSON.stringify(v)); } catch (_) {} },
@@ -43,7 +44,7 @@
     return o;
   }
 
-  /* ---------- būsena ---------- */
+  /* ---------- state ---------- */
   let myId = B.env.testId || store.get('id', null);
   if (!myId) { myId = randDigits(9); store.set('id', myId); }
   let sessionPw = B.env.testPassword || randPw();
@@ -63,14 +64,14 @@
   let hostScreen = null;
   const vPressed = new Set();
 
-  /* ---------- UI: šis kompiuteris ---------- */
+  /* ---------- UI: this computer ---------- */
   function renderMine() {
     $('#myId').textContent = fmtId(myId);
     $('#myPw').textContent = sessionPw;
     $('#allowControl').checked = store.get('allowControl', true);
     $('#fixedPwToggle').checked = !!fixedPwHash;
     $('#fixedPwBox').classList.toggle('hidden', !fixedPwHash && !$('#fixedPwToggle').checked);
-    if (fixedPwHash) $('#fixedPw').placeholder = 'Išsaugotas — įvesk naują, jei nori pakeisti';
+    if (fixedPwHash) $('#fixedPw').placeholder = t('Išsaugotas — įvesk naują, jei nori pakeisti');
   }
 
   function setNet(state, text) {
@@ -79,9 +80,9 @@
     $('#netText').textContent = text;
   }
 
-  $('#newPw').onclick = () => { sessionPw = randPw(); renderMine(); toast('Sukurtas naujas slaptažodis'); };
+  $('#newPw').onclick = () => { sessionPw = randPw(); renderMine(); toast(t('Sukurtas naujas slaptažodis')); };
   $('#copyBtn').onclick = async () => {
-    try { await navigator.clipboard.writeText(`Bridge ID: ${fmtId(myId)}\nSlaptažodis: ${sessionPw}`); toast('Nukopijuota'); } catch (_) {}
+    try { await navigator.clipboard.writeText(t.copyText(fmtId(myId), sessionPw)); toast(t('Nukopijuota')); } catch (_) {}
   };
   $('#allowControl').onchange = (e) => {
     store.set('allowControl', e.target.checked);
@@ -90,45 +91,45 @@
   };
   $('#fixedPwToggle').onchange = (e) => {
     if (e.target.checked) { $('#fixedPwBox').classList.remove('hidden'); $('#fixedPw').focus(); }
-    else { fixedPwHash = null; store.set('fixedPwHash', null); $('#fixedPwBox').classList.add('hidden'); toast('Nuolatinis slaptažodis išjungtas'); }
+    else { fixedPwHash = null; store.set('fixedPwHash', null); $('#fixedPwBox').classList.add('hidden'); toast(t('Nuolatinis slaptažodis išjungtas')); }
   };
   $('#saveFixedPw').onclick = async () => {
     const v = $('#fixedPw').value;
-    if (v.length < 8) { toast('Slaptažodis turi būti bent 8 simbolių'); return; }
+    if (v.length < 8) { toast(t('Slaptažodis turi būti bent 8 simbolių')); return; }
     fixedPwHash = await sha256('bridge:' + v);
     store.set('fixedPwHash', fixedPwHash);
     $('#fixedPw').value = '';
     renderMine();
-    toast('Nuolatinis slaptažodis išsaugotas');
+    toast(t('Nuolatinis slaptažodis išsaugotas'));
   };
   $('#autoStart').onchange = async (e) => { $('#autoStart').checked = await B.autoStart(e.target.checked); };
-  $('#kickBtn').onclick = () => endHostSession('Atjungei vartotoją');
+  $('#kickBtn').onclick = () => endHostSession(t('Atjungei vartotoją'));
 
   /* ---------- HOST: priimti prisijungimus ---------- */
   let idRetries = 0;
   function startPeer() {
-    setNet(null, 'Jungiamasi prie tinklo…');
+    setNet(null, t('Jungiamasi prie tinklo…'));
     peer = new Peer(ID_PREFIX + myId, peerOptions());
-    peer.on('open', () => { idRetries = 0; setNet('ok', 'Pasiruošęs priimti prisijungimą'); });
+    peer.on('open', () => { idRetries = 0; setNet('ok', t('Pasiruošęs priimti prisijungimą')); });
     peer.on('connection', onIncoming);
-    peer.on('disconnected', () => { setNet('bad', 'Atsijungta nuo tinklo, jungiamasi iš naujo…'); setTimeout(() => { try { peer.reconnect(); } catch (_) {} }, 2000); });
+    peer.on('disconnected', () => { setNet('bad', t('Atsijungta nuo tinklo, jungiamasi iš naujo…')); setTimeout(() => { try { peer.reconnect(); } catch (_) {} }, 2000); });
     peer.on('error', (err) => {
       if (err.type === 'unavailable-id') {
-        // Serveris dar laiko seną šio kompiuterio seansą (pvz. ką tik perkrovus) — bandom tą patį ID vėliau.
-        // ID niekada nekeičiamas savaime, kad nesikeistų tai, ką žino kitas kompiuteris.
+        // The server still holds this computer's old session (e.g. right after a restart): retry the same ID later.
+        // The ID never changes by itself, so the other computer can always find this one.
         idRetries += 1;
         const wait = Math.min(15000, 2000 * idRetries);
-        setNet('bad', `ID dar užimtas tinkle, bandoma vėl po ${Math.round(wait / 1000)} s…`);
+        setNet('bad', t.idTaken(Math.round(wait / 1000)));
         peer.destroy(); setTimeout(startPeer, wait);
       } else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error') {
-        setNet('bad', 'Nėra ryšio su tinklu. Bandoma iš naujo…');
+        setNet('bad', t('Nėra ryšio su tinklu. Bandoma iš naujo…'));
         setTimeout(() => { if (peer.destroyed) startPeer(); else try { peer.reconnect(); } catch (_) {} }, 4000);
       }
     });
   }
 
-  // Apsauga nuo slaptažodžio spėliojimo. Kiekvienas bandymas ateina su nauju vidiniu ID,
-  // todėl skaičiuojam bendrai: 5 klaidos iš eilės — 1 min. blokas, daugiau nei 20 per 10 min. — blokas.
+  // Protection against password guessing. Every attempt comes with a new internal ID,
+  // so we count globally: 5 failures in a row = 1 min block, more than 20 in 10 min = block.
   let failStreak = 0, lockUntil = 0;
   function blocked() {
     const now = Date.now();
@@ -139,7 +140,7 @@
     const now = Date.now();
     globalFails.push(now);
     failStreak += 1;
-    if (failStreak >= 5) { lockUntil = now + 60e3; failStreak = 0; toast('⚠️ Per daug neteisingų slaptažodžių — prisijungimai užblokuoti 1 min.', 6000); }
+    if (failStreak >= 5) { lockUntil = now + 60e3; failStreak = 0; toast(t('⚠️ Per daug neteisingų slaptažodžių — prisijungimai užblokuoti 1 min.'), 6000); }
   }
 
   async function passwordOk(pw) {
@@ -169,47 +170,47 @@
         return;
       }
       if (conn !== activeConn) return;
-      if (msg.t === 'bye') { endHostSession('Vartotojas atsijungė'); return; }
+      if (msg.t === 'bye') { endHostSession(t('Vartotojas atsijungė')); return; }
       if (!$('#allowControl').checked) return;
       if (['m', 'd', 'u', 'w', 'kd', 'ku', 'release'].includes(msg.t)) {
         if (msg.t === 'kd' || msg.t === 'ku') msg.p = conn.metadataPlatform;
         B.input(msg);
       }
     });
-    conn.on('close', () => { clearTimeout(authTimer); if (conn === activeConn) endHostSession('Vartotojas atsijungė'); });
-    conn.on('error', () => { if (conn === activeConn) endHostSession('Ryšys nutrūko'); });
+    conn.on('close', () => { clearTimeout(authTimer); if (conn === activeConn) endHostSession(t('Vartotojas atsijungė')); });
+    conn.on('error', () => { if (conn === activeConn) endHostSession(t('Ryšys nutrūko')); });
   }
 
   async function beginHostSession(conn, msg) {
     activeConn = conn;
     conn.metadataPlatform = msg.p || 'unknown';
-    const name = String(msg.name || 'Nežinomas kompiuteris').slice(0, 60);
+    const name = String(msg.name || t('Nežinomas kompiuteris')).slice(0, 60);
     try {
       stream = await captureScreen();
     } catch (err) {
       conn.send({ t: 'denied', why: 'capture', detail: String(err && err.message || err) });
       setTimeout(() => conn.close(), 300);
       activeConn = null;
-      toast('Nepavyko užfiksuoti ekrano: ' + (err && err.message || err), 6000);
+      toast(t('Nepavyko užfiksuoti ekrano: ') + (err && err.message || err), 6000);
       return;
     }
     const info = await B.screenInfo();
     await B.input({ t: 'reset-size' });
     conn.send({ t: 'ok', screen: info, name: B.hostname, control: $('#allowControl').checked });
     activeCall = peer.call(conn.peer, stream);
-    activeCall.on('close', () => { if (activeConn === conn) endHostSession('Ryšys nutrūko'); });
+    activeCall.on('close', () => { if (activeConn === conn) endHostSession(t('Ryšys nutrūko')); });
     tuneSender(activeCall);
 
     $('#hostPeerName').textContent = name;
     $('#hostSession').classList.remove('hidden');
-    setNet('ok', 'Kažkas prisijungęs prie šio kompiuterio');
-    toast(`🔴 ${name} prisijungė prie šio kompiuterio`, 6000);
+    setNet('ok', t('Kažkas prisijungęs prie šio kompiuterio'));
+    toast(t.joined(name), 6000);
     B.flash();
   }
 
   async function captureScreen() {
     const src = await B.screenSource();
-    if (!src) throw new Error('nerastas ekranas');
+    if (!src) throw new Error(t('nerastas ekranas'));
     const s = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: src.id, maxWidth: 3840, maxHeight: 2160, maxFrameRate: 30 } },
@@ -243,9 +244,9 @@
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     if (conn) { try { conn.send({ t: 'bye' }); } catch (_) {} setTimeout(() => { try { conn.close(); } catch (_) {} }, 200); }
     $('#hostSession').classList.add('hidden');
-    if (peer && peer.open) setNet('ok', 'Pasiruošęs priimti prisijungimą');
+    if (peer && peer.open) setNet('ok', t('Pasiruošęs priimti prisijungimą'));
     if (reason && conn) toast(reason);
-    // Vienkartinis slaptažodis po seanso pasikeičia (nuolatinis lieka)
+    // The one-time password changes after each session (the permanent one stays)
     if (conn && !B.env.testPassword) { sessionPw = randPw(); renderMine(); }
   }
 
@@ -255,7 +256,7 @@
     const box = $('#recentBox'); box.innerHTML = '';
     recent.slice(0, 6).forEach(r => {
       const b = document.createElement('button');
-      b.textContent = `${r.name || 'Kompiuteris'} · ${fmtId(r.id)}`;
+      b.textContent = `${r.name || t('Kompiuteris')} · ${fmtId(r.id)}`;
       b.onclick = () => { $('#peerId').value = fmtId(r.id); $('#peerPw').focus(); };
       box.appendChild(b);
     });
@@ -274,28 +275,28 @@
     e.preventDefault();
     const id = cleanId($('#peerId').value);
     const pw = $('#peerPw').value.trim();
-    if (id.length !== 9) { connectMsg('ID turi būti 9 skaitmenys', 'bad'); return; }
-    if (id === myId) { connectMsg('Tai šio kompiuterio ID', 'bad'); return; }
-    if (!pw) { connectMsg('Įvesk slaptažodį', 'bad'); return; }
+    if (id.length !== 9) { connectMsg(t('ID turi būti 9 skaitmenys'), 'bad'); return; }
+    if (id === myId) { connectMsg(t('Tai šio kompiuterio ID'), 'bad'); return; }
+    if (!pw) { connectMsg(t('Įvesk slaptažodį'), 'bad'); return; }
     connectTo(id, pw);
   });
 
   function connectTo(id, pw) {
     disconnectViewer(true);
     $('#connectBtn').disabled = true;
-    connectMsg('Jungiamasi…');
+    connectMsg(t('Jungiamasi…'));
     let settled = false;
     const fail = (text) => { if (settled) return; settled = true; $('#connectBtn').disabled = false; connectMsg(text, 'bad'); disconnectViewer(true); };
-    const timer = setTimeout(() => fail('Kompiuteris neatsako. Patikrink ID ir ar ten įjungtas Bridge.'), 25000);
+    const timer = setTimeout(() => fail(t('Kompiuteris neatsako. Patikrink ID ir ar ten įjungtas Bridge.')), 25000);
 
     const p = new Peer(ID_PREFIX + 'v-' + randPw(12), peerOptions());
     vPeer = p;
-    const current = () => vPeer === p; // ar šis bandymas vis dar aktualus
+    const current = () => vPeer === p; // is this attempt still the current one
     p.on('error', (err) => {
       if (!current()) return;
       clearTimeout(timer);
-      if (err.type === 'peer-unavailable') fail('Kompiuteris su tokiu ID neprisijungęs prie tinklo.');
-      else if (!settled) fail('Ryšio klaida: ' + err.type);
+      if (err.type === 'peer-unavailable') fail(t('Kompiuteris su tokiu ID neprisijungęs prie tinklo.'));
+      else if (!settled) fail(t('Ryšio klaida: ') + err.type);
     });
     p.on('call', (call) => {
       if (!current()) { try { call.close(); } catch (_) {} return; }
@@ -306,7 +307,7 @@
         const v = $('#remote'); v.srcObject = s; v.play().catch(() => {});
         $('#vWait').classList.add('hidden');
       });
-      call.on('close', () => { if (current() && vConn) endViewer('Ryšys nutrūko'); });
+      call.on('close', () => { if (current() && vConn) endViewer(t('Ryšys nutrūko')); });
     });
     p.on('open', () => {
       if (!current()) return;
@@ -323,15 +324,15 @@
           openViewer(msg.name || fmtId(id), msg.screen, msg.control !== false);
         } else if (msg.t === 'denied') {
           clearTimeout(timer);
-          const why = { password: 'Neteisingas slaptažodis.', busy: 'Prie šio kompiuterio jau kažkas prisijungęs.', locked: 'Per daug neteisingų bandymų. Palauk minutę.', capture: 'Kitas kompiuteris negali rodyti ekrano.' }[msg.why] || 'Prisijungti neleista.';
+          const why = { password: t('Neteisingas slaptažodis.'), busy: t('Prie šio kompiuterio jau kažkas prisijungęs.'), locked: t('Per daug neteisingų bandymų. Palauk minutę.'), capture: t('Kitas kompiuteris negali rodyti ekrano.') }[msg.why] || t('Prisijungti neleista.');
           fail(why);
         } else if (msg.t === 'control') {
           setControlAllowed(msg.on);
         } else if (msg.t === 'bye') {
-          endViewer('Kitas kompiuteris nutraukė ryšį');
+          endViewer(t('Kitas kompiuteris nutraukė ryšį'));
         }
       });
-      conn.on('close', () => { if (settled && vConn === conn) endViewer('Ryšys nutrūko'); });
+      conn.on('close', () => { if (settled && vConn === conn) endViewer(t('Ryšys nutrūko')); });
     });
   }
 
@@ -339,12 +340,12 @@
   function setControlAllowed(on) {
     hostAllowsControl = on;
     updateControlBtn();
-    if (!on) toast('Kitas kompiuteris išjungė valdymą — tik peržiūra');
+    if (!on) toast(t('Kitas kompiuteris išjungė valdymą — tik peržiūra'));
   }
   function updateControlBtn() {
     const btn = $('#vControl');
     const active = controlOn && hostAllowsControl;
-    btn.textContent = !hostAllowsControl ? '👁️ Tik peržiūra' : (controlOn ? '🖱️ Valdau' : '👁️ Žiūriu');
+    btn.textContent = !hostAllowsControl ? t('👁️ Tik peržiūra') : (controlOn ? t('🖱️ Valdau') : t('👁️ Žiūriu'));
     btn.disabled = !hostAllowsControl;
     $('#stage').classList.toggle('control', active);
   }
@@ -375,7 +376,7 @@
     const v = $('#remote'); if (v.srcObject) { v.srcObject = null; }
   }
 
-  $('#vDisconnect').onclick = () => endViewer('Atsijungei');
+  $('#vDisconnect').onclick = () => endViewer(t('Atsijungei'));
   $('#vControl').onclick = () => { controlOn = !controlOn; if (!controlOn) releaseAllRemote(); updateControlBtn(); };
   $('#vFull').onclick = () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -386,11 +387,11 @@
     if ($('#viewer').classList.contains('fs')) $('#vbar').classList.toggle('show', e.clientY < 40);
   });
 
-  /* ---------- VIEWER: valdymo įvestis ---------- */
+  /* ---------- VIEWER: control input ---------- */
   function canControl() { return vConn && vConn.open && controlOn && hostAllowsControl; }
   function send(ev) { if (canControl()) vConn.send(ev); }
 
-  // Video „object-fit: contain“ — paskaičiuojam, kur iš tikro yra vaizdas
+  // Video uses object-fit: contain, so work out where the picture really is
   function normPoint(e) {
     const v = $('#remote');
     const r = v.getBoundingClientRect();
@@ -438,7 +439,7 @@
     vPressed.delete(e.code);
     send({ t: 'ku', code: e.code });
   }, true);
-  // Langas praranda fokusą — atleisti klavišus, kad neliktų „užstrigusių“
+  // Window lost focus: release keys so none stay stuck
   window.addEventListener('blur', releaseAllRemote);
   function releaseAllRemote() {
     if (vConn && vConn.open) {

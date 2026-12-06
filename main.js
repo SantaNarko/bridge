@@ -9,7 +9,7 @@ let win = null;
 let tray = null;
 let quitting = false;
 
-// Leisti tik vieną programos egzempliorių (išskyrus testus)
+// Allow only one running copy of the app (except in tests)
 if (!process.env.BRIDGE_ALLOW_MULTI && !app.requestSingleInstanceLock()) {
   app.quit();
 }
@@ -30,7 +30,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
-      backgroundThrottling: false, // transliacija turi tęstis ir sumažinus langą
+      backgroundThrottling: false, // keep streaming when the window is minimised
     },
   });
 
@@ -38,7 +38,7 @@ function createWindow() {
     query: { role: process.env.BRIDGE_ROLE || '' },
   });
 
-  // Uždarius langą programa lieka dėkle, kad kitas kompiuteris galėtų prisijungti
+  // Closing the window keeps the app in the tray so other computers can still connect
   win.on('close', (e) => {
     if (!quitting && tray && process.env.BRIDGE_KEEP_IN_TRAY !== '0') {
       e.preventDefault();
@@ -56,10 +56,10 @@ function createTray() {
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: 'Atidaryti Bridge', click: () => { win.show(); win.focus(); } },
       { type: 'separator' },
-      { label: 'Išeiti', click: () => { quitting = true; app.quit(); } },
+      { label: app.getLocale().startsWith('lt') ? 'Išeiti' : 'Quit', click: () => { quitting = true; app.quit(); } },
     ]));
     tray.on('click', () => { win.show(); win.focus(); });
-  } catch (_) { /* dėklas nebūtinas */ }
+  } catch (_) { /* the tray is optional */ }
 }
 
 app.on('second-instance', () => {
@@ -67,7 +67,7 @@ app.on('second-instance', () => {
 });
 
 app.whenReady().then(() => {
-  // Ekrano įrašymui renderer'yje (getDisplayMedia) — visada pagrindinis ekranas
+  // Screen capture in the renderer (getDisplayMedia): always the main display
   session.defaultSession.setDisplayMediaRequestHandler(async (_req, callback) => {
     const sources = await desktopCapturer.getSources({ types: ['screen'] });
     callback({ video: sources[0] });

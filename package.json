@@ -1,8 +1,8 @@
 {
   "name": "bridge",
   "productName": "Bridge",
-  "version": "1.0.1",
-  "description": "Valdyk savo kompiuterį per internetą iš kito kompiuterio",
+  "version": "1.0.2",
+  "description": "Share your screen and control your computer over the internet from another computer",
   "main": "main.js",
   "author": "Vakaris Jonas Jankauskas",
   "license": "MIT",
@@ -78,8 +78,8 @@
       "icon": "assets/icon.png",
       "category": "public.app-category.utilities",
       "extendInfo": {
-        "NSScreenCaptureUsageDescription": "Bridge rodo šio Mac ekraną kitam kompiuteriui, kai to leidi.",
-        "NSAppleEventsUsageDescription": "Bridge valdo pelę ir klaviatūrą, kai prie šio Mac prisijungia kitas kompiuteris."
+        "NSScreenCaptureUsageDescription": "Bridge shows this Mac’s screen to another computer when you allow it.",
+        "NSAppleEventsUsageDescription": "Bridge controls the mouse and keyboard when another computer connects to this Mac."
       },
       "identity": "-",
       "minimumSystemVersion": "10.15"

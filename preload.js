@@ -15,5 +15,6 @@ contextBridge.exposeInMainWorld('bridge', {
     peerSecure: process.env.BRIDGE_PEER_SECURE || '',
     testId: process.env.BRIDGE_TEST_ID || '',
     testPassword: process.env.BRIDGE_TEST_PASSWORD || '',
+    lang: process.env.BRIDGE_LANG || '',
   },
 });

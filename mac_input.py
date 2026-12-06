@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
-# Bridge: pelės/klaviatūros valdymas senesniems Mac (macOS 10.13-12).
+# Bridge: mouse/keyboard control for older Macs (macOS 10.13-12).
 # Veikia su sistemos /usr/bin/python (2.7) ir jo Quartz (PyObjC) moduliu.
-# Komandos iš stdin, po vieną eilutėje:
-#   m X Y            pelės judesys (X,Y 0..1)
-#   d BTN / u BTN    mygtukas žemyn/aukštyn (0=kairys,1=dešinys,2=vidurinis)
-#   w DY DX          ratukas (eilutėmis, + = žemyn)
-#   k CODE 1|0       klavišas (mac virtual keycode) žemyn/aukštyn
-#   r                atleisti viską
-#   s                atnaujinti ekrano dydį
+# Commands from stdin, one per line:
+#   m X Y            mouse move (X,Y 0..1)
+#   d BTN / u BTN    button down/up (0=left,1=right,2=middle)
+#   w DY DX          wheel (in lines, + = down)
+#   k CODE 1|0       key (mac virtual keycode) down/up
+#   r                release everything
+#   s                refresh screen size
 import sys, time
 import Quartz as Q
 
@@ -17,8 +17,8 @@ def bounds():
 
 OX, OY, W, H = bounds()
 pos = [OX + W / 2.0, OY + H / 2.0]
-held = set()          # nuspausti pelės mygtukai
-keys = set()          # nuspausti klavišai
+held = set()          # mouse buttons held down
+keys = set()          # keys held down
 flags = [0]
 last = {'t': 0, 'b': -1, 'n': 0, 'p': (0, 0)}
 
@@ -72,7 +72,7 @@ def key(code, down):
         if down:
             flags[0] |= MOD[code]
         else:
-            # Atleisti tik jei nebelaiko kito to paties tipo klavišo
+            # Clear the flag only if no other key of the same kind is still held
             other = [c for c in keys if c != code and MOD.get(c) == MOD[code]]
             if not other:
                 flags[0] &= ~MOD[code]

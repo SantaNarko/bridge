@@ -1,5 +1,6 @@
-# Kai GitHub'e sukuriamas release (pvz. v1.0.1), šis workflow pastato
-# Windows .exe (diegimo programa + portable) ir Mac .dmg failus ir prideda juos prie release.
+# Builds the Windows .exe files (installer + portable) and the Mac .dmg files
+# and attaches them to the GitHub release. Runs when a v* tag is pushed,
+# when a release is published, or by hand (Actions → Run workflow).
 name: Build release files
 
 on:
@@ -10,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (pvz. v1.0.1)"
+        description: "Release tag (e.g. v1.0.2)"
         required: true
 
 permissions:
@@ -23,15 +24,25 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - name: Sukurti release, jei jo dar nėra
+      - name: Version number
+        run: echo "V=${TAG#v}" >> "$GITHUB_ENV"
+      - name: Create the release if it does not exist yet
         run: |
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "Bridge ${TAG#v}" --notes "$NOTES"
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: |
-            Windows: Bridge-Setup-*.exe (diegimas) arba Bridge-*-portable.exe (be diegimo).
-            Mac Apple Silicon / Intel (macOS 10.15+): Bridge-*-mac-arm64.dmg / Bridge-*-mac-x64.dmg.
-            Senesni Mac (High Sierra 10.13, Mojave 10.14): Bridge-*-mac-senesniems-HighSierra.dmg.
+            ## Downloads
+            | Computer | File |
+            |---|---|
+            | Windows 10 / 11 (installer) | `Bridge-Setup-${{ env.V }}.exe` |
+            | Windows (portable, no install) | `Bridge-${{ env.V }}-portable.exe` |
+            | Mac with Apple chip (M1–M4), macOS 10.15+ | `Bridge-${{ env.V }}-mac-arm64.dmg` |
+            | Mac with Intel chip, macOS 10.15+ | `Bridge-${{ env.V }}-mac-x64.dmg` |
+            | Older Intel Mac: macOS 10.13 High Sierra, 10.14 Mojave | `Bridge-${{ env.V }}-mac-legacy-x64.dmg` |
+
+            First launch on Mac: right-click the app → **Open** (the app is not signed by Apple).
+            Windows SmartScreen: **More info** → **Run anyway**.
 
   windows:
     needs: release
@@ -60,7 +71,7 @@ jobs:
         with:
           node-version: 20
       - run: npm ci
-      - name: Mac (macOS 10.15+, Intel ir Apple Silicon)
+      - name: Mac (macOS 10.15+, Intel and Apple Silicon)
         run: npx electron-builder --mac --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
@@ -70,7 +81,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   mac-old:
-    # Senesniems Mac (macOS 10.13 High Sierra – 10.14): Electron 26
+    # Older Macs (macOS 10.13 High Sierra – 10.14) need Electron 26
     needs: release
     runs-on: macos-latest
     steps:
@@ -80,11 +91,11 @@ jobs:
           node-version: 20
       - run: npm ci
       - run: npm install --no-save electron@26.6.10
-      - name: Mac senesniems (High Sierra)
+      - name: Mac for older systems (High Sierra)
         run: >
           npx electron-builder --mac dmg --x64 --publish never
           -c.mac.minimumSystemVersion=10.13
-          -c.dmg.artifactName='Bridge-${version}-mac-senesniems-HighSierra.dmg'
+          -c.dmg.artifactName='Bridge-${version}-mac-legacy-x64.dmg'
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
       - name: Upload to release

@@ -1,40 +1,72 @@
 # Bridge
 
-Ekrano rodymas ir kompiuterio valdymas per internetą. Ta pati programa abiejuose kompiuteriuose:
-viename matai ID ir slaptažodį, kitame juos įvedi ir matai bei valdai ekraną (pelė + klaviatūra).
+**Share your screen and control your computer over the internet — from another computer.**
 
-## Atsisiųsti
+Bridge is a free, open-source remote desktop app for Windows and Mac. Install the same app on both computers: one shows an ID and a password, the other enters them and sees the screen, with full mouse and keyboard control.
 
-Naujausia versija: [Releases](../../releases/latest)
+<p align="center"><img src="docs/home.png" width="720" alt="Bridge home screen"></p>
 
-| Sistema | Failas |
+## Download
+
+Get the latest version from **[Releases](../../releases/latest)**:
+
+| Computer | File |
 |---|---|
-| Windows (diegimas) | `Bridge-Setup-1.0.1.exe` |
-| Windows (be diegimo) | `Bridge-1.0.1-portable.exe` |
-| Mac su Apple Silicon (M1–M4), macOS 10.15+ | `Bridge-1.0.1-mac-arm64.dmg` |
-| Mac su Intel, macOS 10.15+ | `Bridge-1.0.1-mac-x64.dmg` |
-| Senesni Mac (High Sierra 10.13, Mojave 10.14) | `Bridge-1.0.1-mac-senesniems-HighSierra.dmg` |
+| Windows 10 / 11 (installer) | `Bridge-Setup-x.y.z.exe` |
+| Windows (portable, no install) | `Bridge-x.y.z-portable.exe` |
+| Mac with Apple chip (M1–M4), macOS 10.15+ | `Bridge-x.y.z-mac-arm64.dmg` |
+| Mac with Intel chip, macOS 10.15+ | `Bridge-x.y.z-mac-x64.dmg` |
+| Older Intel Mac: macOS 10.13 High Sierra, 10.14 Mojave | `Bridge-x.y.z-mac-legacy-x64.dmg` |
 
-Mac: pirmą kartą paleisk dešiniu pelės mygtuku → **Open** (programa nepasirašyta Apple).
-Windows: jei rodo „Windows protected your PC“ → **More info** → **Run anyway**.
+The app is in English, or in Lithuanian if your computer's language is Lithuanian.
 
-## Kaip veikia
+## How to use
 
-- Electron + WebRTC (PeerJS). Vaizdas eina tiesiai tarp kompiuterių, šifruotas.
-- Pelė/klaviatūra: [nut-js](https://github.com/nut-tree/nut.js); senesniems Mac (iki macOS 13) – `mac_input.py` per sistemos Python + Quartz.
-- Apsauga: atsitiktinis slaptažodis kiekvienam seansui arba fiksuotas (saugomas kaip SHA-256), 5 klaidos iš eilės – 60 s blokavimas.
+1. Open Bridge on **both** computers.
+2. On the computer you want to control, note the **ID** (9 digits) and the **password**.
+3. On the other computer, type them under **Connect to another computer** and press **Connect**.
+4. You now see the remote screen. Use the mouse and keyboard as if you were sitting there. **Full screen** and **Disconnect** are at the top.
 
-## Statyti
+**Unattended access:** turn on **Permanent password** and **Start with the computer**. Bridge then stays in the tray (Windows) / menu bar (Mac) and you can connect at any time.
+
+## First launch
+
+**Windows:** if you see "Windows protected your PC", choose **More info → Run anyway** (the app is not code-signed).
+
+**Mac:** the app is not signed by Apple, so the first time right-click (or Ctrl-click) Bridge → **Open** → **Open**. To be controlled, allow Bridge in **System Settings → Privacy & Security**:
+- **Screen Recording** (macOS 10.15 and newer) — to show the screen
+- **Accessibility** — to move the mouse and type
+
+Then quit and reopen Bridge.
+
+## Security
+
+- The picture and the input go **directly between the two computers** over WebRTC and are encrypted. The signalling server ([PeerJS](https://peerjs.com)) only helps the computers find each other.
+- A new random password is created after every session. A permanent password is stored only as a SHA-256 hash.
+- After 5 wrong passwords in a row, connections are blocked for 1 minute.
+- You can turn off mouse/keyboard control at any time (view only) or disconnect the other person.
+
+Only share your ID and password with people you trust.
+
+## Build from source
+
+Requires [Node.js](https://nodejs.org) 18+.
 
 ```bash
 npm install
-npm start                              # paleisti
-npx electron-builder --win dir --x64   # Windows
-npx electron-builder --mac zip --x64   # Mac (macOS 10.15+)
+npm start                                 # run the app
+npx electron-builder --win --x64          # Windows installer + portable .exe
+npx electron-builder --mac                # Mac .dmg (on a Mac)
 ```
 
-Senam Mac (10.13/10.14) statyti su `electron@26.6.10`.
+Releases are built automatically by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) when a `v*` tag is pushed.
 
-## Licencija
+## How it works
 
-MIT
+- [Electron](https://www.electronjs.org) app; screen capture with `desktopCapturer`.
+- [PeerJS](https://peerjs.com) / WebRTC for video and the data channel.
+- Mouse and keyboard: [nut.js](https://github.com/nut-tree/nut.js). On older Macs (macOS 10.13–13) `mac_input.py` uses the built-in Python and Quartz instead.
+
+## License
+
+[MIT](LICENSE) © 2026 Vakaris Jonas Jankauskas
