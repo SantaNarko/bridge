@@ -1,0 +1,91 @@
+{
+  "name": "bridge",
+  "productName": "Bridge",
+  "version": "1.0.0",
+  "description": "Valdyk savo kompiuterį per internetą iš kito kompiuterio",
+  "main": "main.js",
+  "author": "Vakaris Jonas Jankauskas",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux"
+  },
+  "dependencies": {
+    "@nut-tree-fork/nut-js": "^4.2.6",
+    "peerjs": "^1.5.5"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "peer": "^1.0.2"
+  },
+  "build": {
+    "appId": "lt.vakaris.bridge",
+    "productName": "Bridge",
+    "files": [
+      "main.js",
+      "preload.js",
+      "input.js",
+      "renderer/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/@nut-tree-fork/**",
+      "mac_input.py"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon256.png",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "portable": {
+      "artifactName": "Bridge-${version}-portable.exe"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.png",
+      "category": "public.app-category.utilities",
+      "extendInfo": {
+        "NSScreenCaptureUsageDescription": "Bridge rodo šio Mac ekraną kitam kompiuteriui, kai to leidi.",
+        "NSAppleEventsUsageDescription": "Bridge valdo pelę ir klaviatūrą, kai prie šio Mac prisijungia kitas kompiuteris."
+      }
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "assets/icon.png"
+    },
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SantaNarko/Bridge"
+  }
+}

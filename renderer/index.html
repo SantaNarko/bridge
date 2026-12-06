@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob: mediastream:; img-src 'self' data:; connect-src *;">
+  <title>Bridge</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- ======= PAGRINDINIS EKRANAS ======= -->
+  <div id="home" class="home">
+    <header class="top">
+      <div class="logo"><span class="mark">⟷</span> Bridge</div>
+      <div class="net" id="netStatus"><span class="dot"></span><span id="netText">Jungiamasi prie tinklo…</span></div>
+    </header>
+
+    <main class="cards">
+      <!-- Šis kompiuteris -->
+      <section class="card">
+        <h2>Šis kompiuteris</h2>
+        <p class="sub">Duok šiuos duomenis tam, kas prisijungs prie šio kompiuterio.</p>
+
+        <div class="field">
+          <label>Tavo ID</label>
+          <div class="big" id="myId">— — —</div>
+        </div>
+
+        <div class="field">
+          <label>Slaptažodis</label>
+          <div class="pwrow">
+            <div class="big pw" id="myPw">••••••</div>
+            <button class="ghost" id="newPw" title="Naujas slaptažodis">↻</button>
+            <button class="ghost" id="copyBtn" title="Kopijuoti ID ir slaptažodį">⧉</button>
+          </div>
+        </div>
+
+        <div class="opts">
+          <label class="opt"><input type="checkbox" id="allowControl" checked><span>Leisti valdyti pelę ir klaviatūrą</span></label>
+          <label class="opt"><input type="checkbox" id="fixedPwToggle"><span>Nuolatinis slaptažodis (prisijungti kai manęs nėra)</span></label>
+          <div class="fixedpw hidden" id="fixedPwBox">
+            <input type="password" id="fixedPw" placeholder="Bent 8 simboliai" autocomplete="new-password">
+            <button class="ghost" id="saveFixedPw">Išsaugoti</button>
+          </div>
+          <label class="opt"><input type="checkbox" id="autoStart"><span>Paleisti kartu su kompiuteriu</span></label>
+        </div>
+
+        <div class="session hidden" id="hostSession">
+          <div><span class="live"></span> Prisijungęs: <b id="hostPeerName"></b></div>
+          <button class="danger" id="kickBtn">Atjungti</button>
+        </div>
+      </section>
+
+      <!-- Prisijungti -->
+      <section class="card">
+        <h2>Prisijungti prie kito kompiuterio</h2>
+        <p class="sub">Įvesk kito kompiuterio ID ir slaptažodį.</p>
+        <form id="connectForm" autocomplete="off">
+          <div class="field">
+            <label for="peerId">Kompiuterio ID</label>
+            <input id="peerId" inputmode="numeric" placeholder="123 456 789" maxlength="11">
+          </div>
+          <div class="field">
+            <label for="peerPw">Slaptažodis</label>
+            <input id="peerPw" type="password" placeholder="Slaptažodis">
+          </div>
+          <button type="submit" class="primary" id="connectBtn">Prisijungti</button>
+          <div class="msg" id="connectMsg"></div>
+        </form>
+        <div class="recent" id="recentBox"></div>
+      </section>
+    </main>
+
+    <footer class="foot">Ryšys tarp kompiuterių šifruojamas (WebRTC). Niekam neduok slaptažodžio, jei nenori, kad galėtų valdyti tavo kompiuterį.</footer>
+  </div>
+
+  <!-- ======= NUOTOLINIS EKRANAS ======= -->
+  <div id="viewer" class="viewer hidden">
+    <div class="vbar" id="vbar">
+      <span class="vname"><span class="live"></span> <span id="vName"></span></span>
+      <span class="vinfo" id="vInfo"></span>
+      <span class="spacer"></span>
+      <button id="vControl" class="ghost small" title="Valdymas įjungtas/išjungtas">🖱️ Valdau</button>
+      <button id="vFull" class="ghost small">⛶ Visas ekranas</button>
+      <button id="vDisconnect" class="danger small">Atsijungti</button>
+    </div>
+    <div class="stage" id="stage">
+      <video id="remote" autoplay playsinline muted></video>
+      <div class="vwait" id="vWait">Laukiama vaizdo…</div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="vendor/peerjs.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
