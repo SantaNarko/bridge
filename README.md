@@ -5,7 +5,18 @@ viename matai ID ir slaptažodį, kitame juos įvedi ir matai bei valdai ekraną
 
 ## Atsisiųsti
 
-Žr. [Releases](../../releases): `Bridge-1.0.0-win-x64.zip` (Windows) ir `Bridge-1.0.0-mac-x64.zip` (macOS 10.13 High Sierra ir naujesni).
+Naujausia versija: [Releases](../../releases/latest)
+
+| Sistema | Failas |
+|---|---|
+| Windows (diegimas) | `Bridge-Setup-1.0.1.exe` |
+| Windows (be diegimo) | `Bridge-1.0.1-portable.exe` |
+| Mac su Apple Silicon (M1–M4), macOS 10.15+ | `Bridge-1.0.1-mac-arm64.dmg` |
+| Mac su Intel, macOS 10.15+ | `Bridge-1.0.1-mac-x64.dmg` |
+| Senesni Mac (High Sierra 10.13, Mojave 10.14) | `Bridge-1.0.1-mac-senesniems-HighSierra.dmg` |
+
+Mac: pirmą kartą paleisk dešiniu pelės mygtuku → **Open** (programa nepasirašyta Apple).
+Windows: jei rodo „Windows protected your PC“ → **More info** → **Run anyway**.
 
 ## Kaip veikia
 

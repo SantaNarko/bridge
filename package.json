@@ -1,7 +1,7 @@
 {
   "name": "bridge",
   "productName": "Bridge",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Valdyk savo kompiuterį per internetą iš kito kompiuterio",
   "main": "main.js",
   "author": "Vakaris Jonas Jankauskas",
@@ -28,6 +28,8 @@
       "main.js",
       "preload.js",
       "input.js",
+      "input-mac-legacy.js",
+      "mac_input.py",
       "renderer/**/*",
       "assets/**/*",
       "package.json"
@@ -39,19 +41,26 @@
     "win": {
       "target": [
         {
-          "target": "dir",
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
           "arch": [
             "x64"
           ]
         }
       ],
-      "icon": "assets/icon256.png",
-      "signAndEditExecutable": false
+      "icon": "assets/icon256.png"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "Bridge-Setup-${version}.exe"
     },
     "portable": {
       "artifactName": "Bridge-${version}-portable.exe"
@@ -71,7 +80,9 @@
       "extendInfo": {
         "NSScreenCaptureUsageDescription": "Bridge rodo šio Mac ekraną kitam kompiuteriui, kai to leidi.",
         "NSAppleEventsUsageDescription": "Bridge valdo pelę ir klaviatūrą, kai prie šio Mac prisijungia kitas kompiuteris."
-      }
+      },
+      "identity": "-",
+      "minimumSystemVersion": "10.15"
     },
     "linux": {
       "target": [
@@ -82,6 +93,9 @@
     "npmRebuild": false,
     "directories": {
       "output": "dist"
+    },
+    "dmg": {
+      "artifactName": "Bridge-${version}-mac-${arch}.dmg"
     }
   },
   "repository": {
