@@ -1,0 +1,104 @@
+# Builds the Windows .exe files (installer + portable) and the Mac .dmg files
+# and attaches them to the GitHub release. Runs when a v* tag is pushed,
+# when a release is published, or by hand (Actions → Run workflow).
+name: Build release files
+
+on:
+  push:
+    tags: ['v*']
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.2)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Version number
+        run: echo "V=${TAG#v}" >> "$GITHUB_ENV"
+      - name: Create the release if it does not exist yet
+        run: |
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "Bridge ${TAG#v}" --notes "$NOTES"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            ## Downloads
+            | Computer | File |
+            |---|---|
+            | Windows 10 / 11 (installer) | `Bridge-Setup-${{ env.V }}.exe` |
+            | Windows (portable, no install) | `Bridge-${{ env.V }}-portable.exe` |
+            | Mac with Apple chip (M1–M4), macOS 10.15+ | `Bridge-${{ env.V }}-mac-arm64.dmg` |
+            | Mac with Intel chip, macOS 10.15+ | `Bridge-${{ env.V }}-mac-x64.dmg` |
+            | Older Intel Mac: macOS 10.13 High Sierra, 10.14 Mojave | `Bridge-${{ env.V }}-mac-legacy-x64.dmg` |
+
+            First launch on Mac: right-click the app → **Open** (the app is not signed by Apple).
+            Windows SmartScreen: **More info** → **Run anyway**.
+
+  windows:
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npx electron-builder --win --x64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Upload to release
+        shell: bash
+        run: gh release upload "$TAG" dist/*.exe --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  mac:
+    needs: release
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - name: Mac (macOS 10.15+, Intel and Apple Silicon)
+        run: npx electron-builder --mac --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Upload to release
+        run: gh release upload "$TAG" dist/*.dmg --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  mac-old:
+    # Older Macs (macOS 10.13 High Sierra – 10.14) need Electron 26
+    needs: release
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm install --no-save electron@26.6.10
+      - name: Mac for older systems (High Sierra)
+        run: >
+          npx electron-builder --mac dmg --x64 --publish never
+          -c.mac.minimumSystemVersion=10.13
+          -c.dmg.artifactName='Bridge-${version}-mac-legacy-x64.dmg'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Upload to release
+        run: gh release upload "$TAG" dist/*.dmg --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
