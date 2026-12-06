@@ -3,6 +3,8 @@
 name: Build release files
 
 on:
+  push:
+    tags: ['v*']
   release:
     types: [published]
   workflow_dispatch:
@@ -15,10 +17,24 @@ permissions:
   contents: write
 
 env:
-  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  TAG: ${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
 
 jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sukurti release, jei jo dar nėra
+        run: |
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "Bridge ${TAG#v}" --notes "$NOTES"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            Windows: Bridge-Setup-*.exe (diegimas) arba Bridge-*-portable.exe (be diegimo).
+            Mac Apple Silicon / Intel (macOS 10.15+): Bridge-*-mac-arm64.dmg / Bridge-*-mac-x64.dmg.
+            Senesni Mac (High Sierra 10.13, Mojave 10.14): Bridge-*-mac-senesniems-HighSierra.dmg.
+
   windows:
+    needs: release
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,6 +52,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   mac:
+    needs: release
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -54,6 +71,7 @@ jobs:
 
   mac-old:
     # Senesniems Mac (macOS 10.13 High Sierra – 10.14): Electron 26
+    needs: release
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
