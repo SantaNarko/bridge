@@ -46,6 +46,7 @@
 
         <div class="session hidden" id="hostSession">
           <div><span class="live"></span> Prisijungęs: <b id="hostPeerName"></b></div>
+          <span class="hosttools"><button class="ghost small" id="hChat" title="Pokalbis">💬</button><button class="ghost small" id="hFile" title="Siųsti failą">📁</button><button class="ghost small" id="hClip" title="Siųsti iškarpinę į kitą kompiuterį">📋</button></span>
           <button class="danger" id="kickBtn">Atjungti</button>
         </div>
       </section>
@@ -63,6 +64,7 @@
             <label for="peerPw">Slaptažodis</label>
             <input id="peerPw" type="password" placeholder="Slaptažodis">
           </div>
+          <label class="opt"><input type="checkbox" id="rememberPw"><span>Prisiminti slaptažodį šiame kompiuteryje</span></label>
           <button type="submit" class="primary" id="connectBtn">Prisijungti</button>
           <div class="msg" id="connectMsg"></div>
         </form>
@@ -79,6 +81,12 @@
       <span class="vname"><span class="live"></span> <span id="vName"></span></span>
       <span class="vinfo" id="vInfo"></span>
       <span class="spacer"></span>
+      <span class="vstats" id="vStats"></span>
+      <select id="vQuality" class="ghost small" title="Vaizdo kokybė"><option value="fast">Greitis</option><option value="balanced" selected>Balansas</option><option value="best">Kokybė</option></select>
+      <button id="vChat" class="ghost small" title="Pokalbis">💬</button>
+      <button id="vFile" class="ghost small" title="Siųsti failą">📁</button>
+      <button id="vClip" class="ghost small" title="Siųsti iškarpinę į kitą kompiuterį">📋</button>
+      <button id="vClipGet" class="ghost small" title="Paimti kito kompiuterio iškarpinę">📥</button>
       <button id="vControl" class="ghost small" title="Valdymas įjungtas/išjungtas">🖱️ Valdau</button>
       <button id="vFull" class="ghost small">⛶ Visas ekranas</button>
       <button id="vDisconnect" class="danger small">Atsijungti</button>
@@ -86,9 +94,20 @@
     <div class="stage" id="stage">
       <video id="remote" autoplay playsinline muted></video>
       <div class="vwait" id="vWait">Laukiama vaizdo…</div>
+      <div class="drop hidden" id="vDrop">Paleisk failą – jis bus nusiųstas į kitą kompiuterį</div>
     </div>
+    <aside class="chat hidden" id="chatPanel">
+      <div class="chat-head"><b>Pokalbis</b><button class="ghost small" id="chatClose">✕</button></div>
+      <div class="chat-log" id="chatLog"></div>
+      <form class="chat-form" id="chatForm"><input id="chatInput" placeholder="Rašyk žinutę…" autocomplete="off"><button class="ghost small">➤</button></form>
+    </aside>
   </div>
 
+  <aside class="chat hostchat hidden" id="hostChatPanel">
+    <div class="chat-head"><b>Pokalbis</b><button class="ghost small" id="hChatClose">✕</button></div>
+    <div class="chat-log" id="hostChatLog"></div>
+    <form class="chat-form" id="hostChatForm"><input id="hostChatInput" placeholder="Rašyk žinutę…" autocomplete="off"><button class="ghost small">➤</button></form>
+  </aside>
   <div class="toast hidden" id="toast"></div>
 
   <script src="vendor/peerjs.min.js"></script>

@@ -32,6 +32,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: |
+            **New in 1.2:** chat, file transfer (drag files onto the remote screen), clipboard sync both ways, picture quality setting with live ping/fps, and an address book with optional saved passwords. See the README for details.
+
             ## Downloads
             | Computer | File |
             |---|---|

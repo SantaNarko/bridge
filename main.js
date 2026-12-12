@@ -110,6 +110,32 @@ ipcMain.handle('auto-start', (_e, enable) => {
 
 ipcMain.handle('platform', () => process.platform);
 
+// ---- 1.2: files, clipboard and saved passwords
+const fs = require('fs');
+const { clipboard, safeStorage, shell } = require('electron');
+ipcMain.handle('clip-read', () => clipboard.readText());
+ipcMain.handle('clip-write', (_e, text) => { clipboard.writeText(String(text || '').slice(0, 1_000_000)); return true; });
+// files from the other computer go to Downloads/Bridge, never anywhere else
+// received files go to Downloads/Bridge (some systems report the home folder when Downloads is missing)
+function bridgeDownloads() {
+  let d = app.getPath('downloads');
+  if (path.resolve(d) === path.resolve(app.getPath('home'))) d = path.join(d, 'Downloads');
+  return path.join(d, 'Bridge');
+}
+ipcMain.handle('file-save', (_e, name, bytes) => {
+  const dir = bridgeDownloads();
+  fs.mkdirSync(dir, { recursive: true });
+  const base = path.basename(String(name || 'file')).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 120) || 'file';
+  let target = path.join(dir, base);
+  const ext = path.extname(base), stem = base.slice(0, base.length - ext.length);
+  for (let i = 1; fs.existsSync(target); i++) target = path.join(dir, `${stem} (${i})${ext}`);
+  fs.writeFileSync(target, Buffer.from(bytes));
+  return target;
+});
+ipcMain.handle('file-show', (_e, p) => { if (typeof p === 'string' && p.startsWith(bridgeDownloads())) shell.showItemInFolder(p); });
+ipcMain.handle('secret-seal', (_e, text) => safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(String(text)).toString('base64') : null);
+ipcMain.handle('secret-open', (_e, b64) => { try { return safeStorage.decryptString(Buffer.from(String(b64), 'base64')); } catch (_) { return null; } });
+
 ipcMain.on('flash', () => {
   if (win && !win.isFocused()) win.flashFrame(true);
 });

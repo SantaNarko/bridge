@@ -8,6 +8,12 @@ contextBridge.exposeInMainWorld('bridge', {
   autoStart: (enable) => ipcRenderer.invoke('auto-start', enable),
   platform: () => ipcRenderer.invoke('platform'),
   flash: () => ipcRenderer.send('flash'),
+  clipRead: () => ipcRenderer.invoke('clip-read'),
+  clipWrite: (text) => ipcRenderer.invoke('clip-write', text),
+  fileSave: (name, bytes) => ipcRenderer.invoke('file-save', name, bytes),
+  fileShow: (p) => ipcRenderer.invoke('file-show', p),
+  seal: (text) => ipcRenderer.invoke('secret-seal', text),
+  unseal: (b64) => ipcRenderer.invoke('secret-open', b64),
   hostname: os.hostname(),
   env: {
     peerHost: process.env.BRIDGE_PEER_HOST || '',

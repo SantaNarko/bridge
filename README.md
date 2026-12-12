@@ -27,6 +27,16 @@ The app is in English, or in Lithuanian if your computer's language is Lithuania
 3. On the other computer, type them under **Connect to another computer** and press **Connect**.
 4. You now see the remote screen. Use the mouse and keyboard as if you were sitting there. **Full screen** and **Disconnect** are at the top.
 
+### While connected
+
+- **💬 Chat** — send messages both ways. A small badge shows unread messages.
+- **📁 Send files** — click the folder button, or just drag files onto the remote screen. Files arrive in `Downloads/Bridge` (up to 500 MB each).
+- **📋 Clipboard** — send your clipboard to the other computer, or **📥 fetch** theirs, then paste as usual.
+- **Picture quality** — choose *Speed*, *Balanced* or *Quality* in the top bar. Ping, frames per second and speed are shown next to it.
+- **Address book** — recent computers are listed on the start screen. Tick **Remember the password on this computer** to connect later with one click (the password is encrypted by your system: Windows DPAPI / macOS Keychain).
+
+The person being controlled sees the same chat, file and clipboard buttons. When they turn off mouse/keyboard control, Bridge also stops accepting files and clipboard from you.
+
 **Unattended access:** turn on **Permanent password** and **Start with the computer**. Bridge then stays in the tray (Windows) / menu bar (Mac) and you can connect at any time.
 
 ## First launch

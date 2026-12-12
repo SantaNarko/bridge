@@ -6,6 +6,15 @@
   const LT = forced ? forced === 'lt' : (navigator.language || '').toLowerCase().startsWith('lt');
 
   const EN = {
+    // 1.2
+    'Vaizdo kokybė': 'Picture quality', 'Greitis': 'Speed', 'Balansas': 'Balanced', 'Kokybė': 'Quality',
+    'Pokalbis': 'Chat', 'Siųsti failą': 'Send a file', 'Siųsti iškarpinę į kitą kompiuterį': 'Send your clipboard to the other computer',
+    'Paimti kito kompiuterio iškarpinę': "Get the other computer's clipboard", 'Rašyk žinutę…': 'Type a message…',
+    'Paleisk failą – jis bus nusiųstas į kitą kompiuterį': 'Drop a file to send it to the other computer',
+    'Prisiminti slaptažodį šiame kompiuteryje': 'Remember the password on this computer',
+    'Failas per didelis (daugiausia 500 MB)': 'The file is too big (500 MB at most)', 'Iškarpinė tuščia': 'The clipboard is empty',
+    'Iškarpinė nusiųsta': 'Clipboard sent', 'Gauta iškarpinė – gali įklijuoti': 'Clipboard received – you can paste it',
+    'Jungtis': 'Connect', 'Pašalinti': 'Remove', 'Slaptažodžio nepavyko atkurti – įvesk jį dar kartą': 'Could not read the saved password – type it again',
     // index.html
     'Jungiamasi prie tinklo…': 'Connecting to the network…',
     'Šis kompiuteris': 'This computer',
@@ -74,6 +83,10 @@
   const t = (s) => (LT ? s : (EN[s] !== undefined ? EN[s] : s));
   t.LT = LT;
   t.idTaken = (sec) => LT ? `ID dar užimtas tinkle, bandoma vėl po ${sec} s…` : `ID is still taken on the network, retrying in ${sec} s…`;
+  t.sending = (n) => LT ? `📤 Siunčiamas failas: ${n}…` : `📤 Sending ${n}…`;
+  t.sent = (n) => LT ? `✓ Failas nusiųstas: ${n}` : `✓ Sent ${n}`;
+  t.receiving = (n) => LT ? `📥 Gaunamas failas: ${n}…` : `📥 Receiving ${n}…`;
+  t.received = (n) => LT ? `📁 Gautas failas: ${n} (spausk – parodyti)` : `📁 Received ${n} (click to show)`;
   t.joined = (name) => LT ? `🔴 ${name} prisijungė prie šio kompiuterio` : `🔴 ${name} connected to this computer`;
   t.copyText = (id, pw) => LT ? `Bridge ID: ${id}\nSlaptažodis: ${pw}` : `Bridge ID: ${id}\nPassword: ${pw}`;
 

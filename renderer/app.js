@@ -171,6 +171,7 @@
       }
       if (conn !== activeConn) return;
       if (msg.t === 'bye') { endHostSession(t('Vartotojas atsijungė')); return; }
+      if (await extraMessage(msg, conn, 'host')) return;
       if (!$('#allowControl').checked) return;
       if (['m', 'd', 'u', 'w', 'kd', 'ku', 'release'].includes(msg.t)) {
         if (msg.t === 'kd' || msg.t === 'ku') msg.p = conn.metadataPlatform;
@@ -203,6 +204,7 @@
 
     $('#hostPeerName').textContent = name;
     $('#hostSession').classList.remove('hidden');
+    chats.host.log.innerHTML = '';
     setNet('ok', t('Kažkas prisijungęs prie šio kompiuterio'));
     toast(t.joined(name), 6000);
     B.flash();
@@ -219,21 +221,176 @@
     return s;
   }
 
+  const QUALITY = {
+    fast: { maxBitrate: 2_500_000, maxFramerate: 30, scale: 2, pref: 'maintain-framerate' },
+    balanced: { maxBitrate: 8_000_000, maxFramerate: 30, scale: 1, pref: 'maintain-resolution' },
+    best: { maxBitrate: 20_000_000, maxFramerate: 30, scale: 1, pref: 'maintain-resolution' },
+  };
+  let quality = 'balanced';
+  function applyQuality(call) {
+    const pc = call && call.peerConnection; if (!pc) return;
+    const q = QUALITY[quality] || QUALITY.balanced;
+    pc.getSenders().forEach(sender => {
+      if (!sender.track || sender.track.kind !== 'video') return;
+      const p = sender.getParameters();
+      if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+      p.encodings[0].maxBitrate = q.maxBitrate;
+      p.encodings[0].maxFramerate = q.maxFramerate;
+      p.encodings[0].scaleResolutionDownBy = q.scale;
+      p.degradationPreference = q.pref;
+      sender.setParameters(p).catch(() => {});
+    });
+  }
   function tuneSender(call) {
     const pc = call.peerConnection;
     if (!pc) return;
-    const apply = () => {
-      pc.getSenders().forEach(sender => {
-        if (!sender.track || sender.track.kind !== 'video') return;
-        const p = sender.getParameters();
-        if (!p.encodings || !p.encodings.length) p.encodings = [{}];
-        p.encodings[0].maxBitrate = 8_000_000;
-        p.encodings[0].maxFramerate = 30;
-        p.degradationPreference = 'maintain-resolution';
-        sender.setParameters(p).catch(() => {});
+    quality = 'balanced';
+    pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'connected') applyQuality(call); });
+  }
+
+  /* ---------- 1.2: chat, files, clipboard (both sides use the same data connection) ---------- */
+  const chats = {
+    host: { panel: $('#hostChatPanel'), log: $('#hostChatLog'), form: $('#hostChatForm'), input: $('#hostChatInput'), btn: $('#hChat'), unread: 0, conn: () => activeConn },
+    viewer: { panel: $('#chatPanel'), log: $('#chatLog'), form: $('#chatForm'), input: $('#chatInput'), btn: $('#vChat'), unread: 0, conn: () => vConn },
+  };
+  function chatLine(side, cls, text, onClick) {
+    const c = chats[side];
+    const m = document.createElement('div'); m.className = 'm ' + cls;
+    if (onClick) { const a = document.createElement('a'); a.textContent = text; a.onclick = onClick; m.appendChild(a); } else m.textContent = text;
+    c.log.appendChild(m); c.log.scrollTop = c.log.scrollHeight;
+    if (cls === 'them' && c.panel.classList.contains('hidden')) { c.unread++; c.btn.innerHTML = '💬<span class="badge">' + c.unread + '</span>'; toast('💬 ' + text.slice(0, 80)); }
+  }
+  function toggleChat(side, show) {
+    const c = chats[side];
+    const on = show ?? c.panel.classList.contains('hidden');
+    c.panel.classList.toggle('hidden', !on);
+    if (on) { c.unread = 0; c.btn.textContent = '💬'; setTimeout(() => c.input.focus(), 30); }
+  }
+  for (const side of ['host', 'viewer']) {
+    const c = chats[side];
+    c.form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = c.input.value.trim(); const conn = c.conn();
+      if (!text || !conn || !conn.open) return;
+      conn.send({ t: 'chat', text: text.slice(0, 2000) });
+      chatLine(side, 'me', text); c.input.value = '';
+    });
+    c.input.addEventListener('keydown', (e) => e.stopPropagation(), true);
+    c.input.addEventListener('keyup', (e) => e.stopPropagation(), true);
+  }
+  $('#hChat').onclick = () => toggleChat('host');
+  $('#vChat').onclick = () => toggleChat('viewer');
+  $('#chatClose').onclick = () => toggleChat('viewer', false);
+  $('#hChatClose').onclick = () => toggleChat('host', false);
+
+  // files: sent in 11 KB pieces (PeerJS JSON messages must stay under ~16 KB); waits when the connection's buffer is full
+  const MAX_FILE = 500 * 1024 * 1024;
+  const incoming = new Map();
+  async function sendFile(file, side) {
+    const conn = chats[side].conn();
+    if (!conn || !conn.open) return;
+    if (file.size > MAX_FILE) { toast(t('Failas per didelis (daugiausia 500 MB)')); return; }
+    const id = randPw(10);
+    conn.send({ t: 'fs', id, name: file.name, size: file.size });
+    chatLine(side, 'sys', t.sending(file.name));
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const CH = 11 * 1024;
+    for (let off = 0; off < buf.length; off += CH) {
+      const dc = conn.dataChannel;
+      while (dc && dc.bufferedAmount > 4 * 1024 * 1024) { await new Promise(r => setTimeout(r, 20)); if (!conn.open) return; }
+      let bin = ''; const part = buf.subarray(off, off + CH);
+      for (let i = 0; i < part.length; i += 0x8000) bin += String.fromCharCode.apply(null, part.subarray(i, i + 0x8000));
+      conn.send({ t: 'fc', id, d: btoa(bin) });
+    }
+    conn.send({ t: 'fe', id });
+    chatLine(side, 'sys', t.sent(file.name));
+  }
+  function pickAndSend(side) {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true;
+    inp.onchange = async () => { for (const f of inp.files) await sendFile(f, side); };
+    inp.click();
+  }
+  $('#hFile').onclick = () => pickAndSend('host');
+  $('#vFile').onclick = () => pickAndSend('viewer');
+  // drag a file onto the remote screen to send it
+  const stageEl = $('#stage');
+  stageEl.addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); $('#vDrop').classList.remove('hidden'); } });
+  stageEl.addEventListener('dragleave', () => $('#vDrop').classList.add('hidden'));
+  stageEl.addEventListener('drop', async (e) => { e.preventDefault(); $('#vDrop').classList.add('hidden'); for (const f of e.dataTransfer.files) await sendFile(f, 'viewer'); });
+
+  // clipboard
+  async function sendClipboard(side) {
+    const conn = chats[side].conn(); if (!conn || !conn.open) return;
+    const text = await B.clipRead();
+    if (!text) { toast(t('Iškarpinė tuščia')); return; }
+    conn.send({ t: 'clip', text: text.slice(0, 1_000_000) });
+    toast(t('Iškarpinė nusiųsta'));
+  }
+  $('#hClip').onclick = () => sendClipboard('host');
+  $('#vClip').onclick = () => sendClipboard('viewer');
+  $('#vClipGet').onclick = () => { if (vConn && vConn.open) vConn.send({ t: 'clip-get' }); };
+  $('#vQuality').onchange = (e) => { if (vConn && vConn.open) vConn.send({ t: 'quality', level: e.target.value }); };
+
+  // returns true when the message was one of these extras
+  async function extraMessage(msg, conn, side) {
+    const trusted = side === 'viewer' || $('#allowControl').checked; // the host only accepts files/clipboard when control is allowed
+    switch (msg.t) {
+      case 'chat':
+        if (typeof msg.text === 'string') chatLine(side, 'them', msg.text.slice(0, 2000));
+        return true;
+      case 'fs':
+        if (!trusted || typeof msg.id !== 'string' || !(msg.size <= MAX_FILE)) return true;
+        incoming.set(msg.id, { name: String(msg.name || 'file'), size: msg.size, parts: [], got: 0 });
+        chatLine(side, 'sys', t.receiving(String(msg.name || 'file')));
+        return true;
+      case 'fc': {
+        const f = incoming.get(msg.id); if (!f || typeof msg.d !== 'string') return true;
+        const bin = atob(msg.d); const part = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) part[i] = bin.charCodeAt(i);
+        f.parts.push(part); f.got += part.length;
+        if (f.got > f.size) incoming.delete(msg.id);
+        return true;
+      }
+      case 'fe': {
+        const f = incoming.get(msg.id); if (!f) return true;
+        incoming.delete(msg.id);
+        const all = new Uint8Array(f.got); let o = 0; for (const p of f.parts) { all.set(p, o); o += p.length; }
+        const where = await B.fileSave(f.name, all);
+        chatLine(side, 'sys', t.received(f.name), () => B.fileShow(where));
+        toast(t.received(f.name));
+        return true;
+      }
+      case 'clip':
+        if (!trusted || typeof msg.text !== 'string') return true;
+        await B.clipWrite(msg.text);
+        toast(t('Gauta iškarpinė – gali įklijuoti'));
+        return true;
+      case 'clip-get':
+        if (side === 'host' && trusted) conn.send({ t: 'clip', text: (await B.clipRead()).slice(0, 1_000_000) });
+        return true;
+      case 'quality':
+        if (side === 'host' && QUALITY[msg.level]) { quality = msg.level; applyQuality(activeCall); }
+        return true;
+    }
+    return false;
+  }
+
+  // connection quality for the viewer: ping, frames per second, speed
+  let statsTimer = null, lastBytes = 0, lastAt = 0;
+  function startStats() {
+    clearInterval(statsTimer); lastBytes = 0; lastAt = 0;
+    statsTimer = setInterval(async () => {
+      const pc = vCall && vCall.peerConnection; if (!pc) return;
+      let fps = 0, bytes = 0, rtt = null;
+      (await pc.getStats()).forEach(r => {
+        if (r.type === 'inbound-rtp' && r.kind === 'video') { fps = r.framesPerSecond || 0; bytes = r.bytesReceived || 0; }
+        if (r.type === 'candidate-pair' && r.nominated && r.currentRoundTripTime != null) rtt = r.currentRoundTripTime;
       });
-    };
-    pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'connected') apply(); });
+      const now = performance.now();
+      const mbps = lastAt ? ((bytes - lastBytes) * 8) / ((now - lastAt) / 1000) / 1e6 : 0;
+      lastBytes = bytes; lastAt = now;
+      $('#vStats').textContent = `${rtt != null ? Math.round(rtt * 1000) + ' ms · ' : ''}${Math.round(fps)} fps · ${mbps.toFixed(1)} Mb/s`;
+    }, 1000);
   }
 
   function endHostSession(reason) {
@@ -244,6 +401,7 @@
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     if (conn) { try { conn.send({ t: 'bye' }); } catch (_) {} setTimeout(() => { try { conn.close(); } catch (_) {} }, 200); }
     $('#hostSession').classList.add('hidden');
+    $('#hostChatPanel').classList.add('hidden');
     if (peer && peer.open) setNet('ok', t('Pasiruošęs priimti prisijungimą'));
     if (reason && conn) toast(reason);
     // The one-time password changes after each session (the permanent one stays)
@@ -251,19 +409,32 @@
   }
 
   /* ---------- VIEWER: prisijungti prie kito ---------- */
+  // address book: recent computers; a password is kept only if you tick "remember" (encrypted by the system)
   const recent = store.get('recent', []);
   function renderRecent() {
     const box = $('#recentBox'); box.innerHTML = '';
-    recent.slice(0, 6).forEach(r => {
-      const b = document.createElement('button');
-      b.textContent = `${r.name || t('Kompiuteris')} · ${fmtId(r.id)}`;
-      b.onclick = () => { $('#peerId').value = fmtId(r.id); $('#peerPw').focus(); };
-      box.appendChild(b);
+    recent.slice(0, 8).forEach(r => {
+      const d = document.createElement('span'); d.className = 'rc';
+      const label = document.createElement('span'); label.textContent = `${r.sealed ? '🔑 ' : ''}${r.name || t('Kompiuteris')} · ${fmtId(r.id)}`;
+      label.style.cursor = 'pointer';
+      label.onclick = () => { $('#peerId').value = fmtId(r.id); $('#peerPw').value = ''; $('#peerPw').focus(); };
+      d.appendChild(label);
+      if (r.sealed) {
+        const go = document.createElement('button'); go.className = 'go'; go.textContent = t('Jungtis');
+        go.onclick = async () => { const pw = await B.unseal(r.sealed); if (pw) { $('#peerId').value = fmtId(r.id); connectTo(r.id, pw); } else toast(t('Slaptažodžio nepavyko atkurti – įvesk jį dar kartą')); };
+        d.appendChild(go);
+      }
+      const rm = document.createElement('button'); rm.textContent = '✕'; rm.title = t('Pašalinti');
+      rm.onclick = () => { const i = recent.indexOf(r); if (i >= 0) recent.splice(i, 1); store.set('recent', recent); renderRecent(); };
+      d.appendChild(rm);
+      box.appendChild(d);
     });
   }
-  function rememberRecent(id, name) {
-    const i = recent.findIndex(r => r.id === id); if (i >= 0) recent.splice(i, 1);
-    recent.unshift({ id, name }); recent.length = Math.min(recent.length, 6);
+  async function rememberRecent(id, name, pw) {
+    const i = recent.findIndex(r => r.id === id); const old = i >= 0 ? recent.splice(i, 1)[0] : null;
+    const entry = { id, name, sealed: old && old.sealed };
+    if (pw) entry.sealed = await B.seal(pw);
+    recent.unshift(entry); recent.length = Math.min(recent.length, 8);
     store.set('recent', recent); renderRecent();
   }
 
@@ -320,7 +491,7 @@
           clearTimeout(timer); settled = true;
           $('#connectBtn').disabled = false; connectMsg('');
           hostScreen = msg.screen;
-          rememberRecent(id, msg.name);
+          rememberRecent(id, msg.name, $('#rememberPw').checked ? pw : null);
           openViewer(msg.name || fmtId(id), msg.screen, msg.control !== false);
         } else if (msg.t === 'denied') {
           clearTimeout(timer);
@@ -328,6 +499,8 @@
           fail(why);
         } else if (msg.t === 'control') {
           setControlAllowed(msg.on);
+        } else if (['chat', 'fs', 'fc', 'fe', 'clip'].includes(msg.t)) {
+          extraMessage(msg, conn, 'viewer');
         } else if (msg.t === 'bye') {
           endViewer(t('Kitas kompiuteris nutraukė ryšį'));
         }
@@ -357,6 +530,8 @@
     $('#home').classList.add('hidden');
     $('#viewer').classList.remove('hidden');
     controlOn = true; hostAllowsControl = control; updateControlBtn();
+    chats.viewer.log.innerHTML = ''; $('#vQuality').value = 'balanced'; $('#vStats').textContent = '';
+    startStats();
   }
 
   function endViewer(reason) {
@@ -364,6 +539,7 @@
     disconnectViewer(false);
     $('#viewer').classList.add('hidden');
     $('#home').classList.remove('hidden');
+    $('#chatPanel').classList.add('hidden'); clearInterval(statsTimer);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (reason) toast(reason);
   }
@@ -426,15 +602,16 @@
   stage.addEventListener('contextmenu', (e) => e.preventDefault());
   stage.addEventListener('wheel', (e) => { e.preventDefault(); send({ t: 'w', dx: e.deltaX, dy: e.deltaY }); }, { passive: false });
 
+  const typingHere = (e) => e.target && e.target.closest && e.target.closest('.chat, input, select, textarea');
   window.addEventListener('keydown', (e) => {
-    if ($('#viewer').classList.contains('hidden') || !canControl()) return;
+    if ($('#viewer').classList.contains('hidden') || !canControl() || typingHere(e)) return;
     e.preventDefault();
     if (e.repeat && vPressed.has(e.code)) { send({ t: 'kd', code: e.code }); return; }
     vPressed.add(e.code);
     send({ t: 'kd', code: e.code });
   }, true);
   window.addEventListener('keyup', (e) => {
-    if ($('#viewer').classList.contains('hidden') || !canControl()) return;
+    if ($('#viewer').classList.contains('hidden') || !canControl() || typingHere(e)) return;
     e.preventDefault();
     vPressed.delete(e.code);
     send({ t: 'ku', code: e.code });
@@ -459,5 +636,5 @@
   })();
 
   // testams
-  window.__bridgeTest = { connectTo, get myId() { return myId; }, get sessionPw() { return sessionPw; } };
+  window.__bridgeTest = { connectTo, sendFile, get myId() { return myId; }, get sessionPw() { return sessionPw; } };
 })();
