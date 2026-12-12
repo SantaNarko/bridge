@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const os = require('os');
 
 contextBridge.exposeInMainWorld('bridge', {
+  checkUpdates: () => ipcRenderer.invoke('updater:check'),
   screenSource: () => ipcRenderer.invoke('screen-source'),
   screenInfo: () => ipcRenderer.invoke('screen-info'),
   input: (ev) => ipcRenderer.invoke('input', ev),

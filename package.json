@@ -1,7 +1,7 @@
 {
   "name": "bridge",
   "productName": "Bridge",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Share your screen and control your computer over the internet from another computer",
   "main": "main.js",
   "author": "Vakaris Jonas Jankauskas",
@@ -26,6 +26,7 @@
     "productName": "Bridge",
     "files": [
       "main.js",
+      "updater.js",
       "preload.js",
       "input.js",
       "input-mac-legacy.js",

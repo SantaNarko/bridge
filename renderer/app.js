@@ -1,6 +1,7 @@
 /* Bridge — connection and remote control (renderer) */
 (() => {
   const B = window.bridge;
+  document.getElementById('checkUpdates').addEventListener('click', (e) => { e.preventDefault(); B.checkUpdates(); });
   const t = window.t;
   const $ = (s) => document.querySelector(s);
 

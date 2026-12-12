@@ -36,6 +36,7 @@
     'Ryšys tarp kompiuterių šifruojamas (WebRTC). Niekam neduok slaptažodžio, jei nenori, kad galėtų valdyti tavo kompiuterį.':
       "The connection between computers is encrypted (WebRTC). Don't share your password with anyone you don't want controlling your computer.",
     'Valdymas įjungtas/išjungtas': 'Control on/off',
+    'Ieškoti atnaujinimų': 'Check for updates',
     '⛶ Visas ekranas': '⛶ Full screen',
     'Bent 8 simboliai': 'At least 8 characters',
     'Paskutiniai': 'Recent',
