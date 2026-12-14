@@ -58,6 +58,32 @@ jobs:
       - run: npx electron-builder --win --x64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Make the installer (Nova Setup)
+        if: runner.os == 'Windows'
+        uses: SantaNarko/nova-setup@main
+        with:
+          name: Bridge
+          version: "1.2.2"
+          dir: dist/win-unpacked
+          exe: Bridge.exe
+          out: dist/Bridge-Setup-1.2.2.exe
+          icon: assets/icon.png
+          id: lt.vakaris.bridge
+          accent: "#4f8cff"
+          accent2: "#7aa8ff"
+          description: "See and control your other computer from anywhere over the internet."
+          description-lt: "Matyk ir valdyk savo kitą kompiuterį iš bet kur per internetą."
+          url: https://github.com/${{ github.repository }}
+          data: "%APPDATA%\\Bridge"
+      - name: Sign the Windows files (when SignPath is set up)
+        if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: SantaNarko/nova-setup/sign@main
+        with:
+          files: dist/*.exe
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
       - name: Upload to release
         shell: bash
         run: gh release upload "$TAG" dist/*.exe --clobber

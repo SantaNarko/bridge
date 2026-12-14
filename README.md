@@ -77,6 +77,11 @@ Releases are built automatically by GitHub Actions ([`.github/workflows/release.
 - [PeerJS](https://peerjs.com) / WebRTC for video and the data channel.
 - Mouse and keyboard: [nut.js](https://github.com/nut-tree/nut.js). On older Macs (macOS 10.13–13) `mac_input.py` uses the built-in Python and Quartz instead.
 
+
+## Windows installer
+
+The Windows installer is made with [Nova Setup](https://github.com/SantaNarko/nova-setup). It needs no administrator rights, replaces an older Bridge installation, and adds Bridge to **Settings → Apps** with an uninstaller. If Windows SmartScreen warns you, choose **More info → Run anyway**. See the [code signing policy](CODE_SIGNING.md).
+
 ## License
 
 [MIT](LICENSE) © 2026 Vakaris Jonas Jankauskas
