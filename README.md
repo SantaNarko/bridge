@@ -17,6 +17,8 @@ Get the latest version from **[Releases](../../releases/latest)**:
 | Mac with Apple chip (M1–M4), macOS 10.15+ | `Bridge-x.y.z-mac-arm64.dmg` |
 | Mac with Intel chip, macOS 10.15+ | `Bridge-x.y.z-mac-x64.dmg` |
 | Older Intel Mac: macOS 10.13 High Sierra, 10.14 Mojave | `Bridge-x.y.z-mac-legacy-x64.dmg` |
+| Linux (any distribution, X11) | `Bridge-x.y.z-linux-x64.AppImage` (make it executable, then run) |
+| Linux (Ubuntu, Debian, Mint) | `Bridge-x.y.z-linux-amd64.deb` |
 
 The app is in English, or in Lithuanian if your computer's language is Lithuanian.
 

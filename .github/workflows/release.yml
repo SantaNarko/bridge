@@ -1,4 +1,4 @@
-# Builds the Windows .exe files (installer + portable) and the Mac .dmg files
+# Builds the Windows .exe files (installer + portable), the Mac .dmg files and the Linux .AppImage / .deb
 # and attaches them to the GitHub release. Runs when a v* tag is pushed,
 # when a release is published, or by hand (Actions → Run workflow).
 name: Build release files
@@ -42,6 +42,8 @@ jobs:
             | Mac with Apple chip (M1–M4), macOS 10.15+ | `Bridge-${{ env.V }}-mac-arm64.dmg` |
             | Mac with Intel chip, macOS 10.15+ | `Bridge-${{ env.V }}-mac-x64.dmg` |
             | Older Intel Mac: macOS 10.13 High Sierra, 10.14 Mojave | `Bridge-${{ env.V }}-mac-legacy-x64.dmg` |
+            | Linux (any distribution) | `Bridge-${{ env.V }}-linux-x64.AppImage` |
+            | Linux (Ubuntu, Debian, Mint) | `Bridge-${{ env.V }}-linux-amd64.deb` |
 
             First launch on Mac: right-click the app → **Open** (the app is not signed by Apple).
             Windows SmartScreen: **More info** → **Run anyway**.
@@ -63,10 +65,10 @@ jobs:
         uses: Vakajank-cy/nova-setup@main
         with:
           name: Bridge
-          version: "1.2.4"
+          version: "1.2.5"
           dir: dist/win-unpacked
           exe: Bridge.exe
-          out: dist/Bridge-Setup-1.2.4.exe
+          out: dist/Bridge-Setup-1.2.5.exe
           icon: assets/icon.png
           id: lt.vakaris.bridge
           accent: "#4f8cff"
@@ -128,5 +130,22 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
       - name: Upload to release
         run: gh release upload "$TAG" dist/*.dmg --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  linux:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: sudo apt-get update && sudo apt-get install -y libxtst-dev libpng-dev
+      - run: npm ci
+      - name: Linux (AppImage and .deb)
+        run: npx electron-builder --linux --x64 --publish never
+      - name: Upload to release
+        run: gh release upload "$TAG" dist/*.AppImage dist/*.deb --clobber
         env:
           GH_TOKEN: ${{ github.token }}
