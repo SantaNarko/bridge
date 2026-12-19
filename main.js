@@ -8,7 +8,7 @@ if (process.env.BRIDGE_USER_DATA) app.setPath('userData', process.env.BRIDGE_USE
 let win = null;
 
 // updates from GitHub Releases (link at the bottom of the window, and once a day by itself)
-require('./updater')({ repo: 'SantaNarko/bridge', name: 'Bridge', window: () => win, lang: () => process.env.BRIDGE_LANG || app.getLocale() });
+require('./updater')({ repo: 'Vakajank-cy/bridge', name: 'Bridge', window: () => win, lang: () => process.env.BRIDGE_LANG || app.getLocale() });
 let tray = null;
 let quitting = false;
 
