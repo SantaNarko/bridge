@@ -63,10 +63,10 @@ jobs:
         uses: Vakajank-cy/nova-setup@main
         with:
           name: Bridge
-          version: "1.2.2"
+          version: "1.2.3"
           dir: dist/win-unpacked
           exe: Bridge.exe
-          out: dist/Bridge-Setup-1.2.2.exe
+          out: dist/Bridge-Setup-1.2.3.exe
           icon: assets/icon.png
           id: lt.vakaris.bridge
           accent: "#4f8cff"
